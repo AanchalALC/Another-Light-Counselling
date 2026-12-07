@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.db.models import Case, When, Value, IntegerField, Q
 
 from .models import (
-    Post, PostType, FAQ, Resource, Review, Member, Statistic, ContactDetails,
+    Post, PostType, FAQ, Resource, Member, Statistic, ContactDetails,
     Service, ServicesHubPage, DoIFeel, Policy, Committee, DynamicContent, Jd, OnboardingPlan,
     # NEW models for Team module (add these in models.py)
     TeamPage, SpecializationTag,  Member,
@@ -592,10 +592,6 @@ def reviews(request):
 
     stats = GoogleReviewStats.objects.first()
 
-    # Legacy hand-curated testimonials (main.Review) keep their own band, so
-    # nothing already on the page is lost.
-    written_reviews = Review.objects.all().order_by('-id')
-
     context = get_common_template_context()
     context.update({
         'google_reviews': review_page,
@@ -603,7 +599,6 @@ def reviews(request):
         'google_review_count': len(google_reviews),
         'stats': stats,
         'active_star_filter': stars,
-        'written_reviews': written_reviews,
     })
     return render(request, 'reviews.html', context=context)
 

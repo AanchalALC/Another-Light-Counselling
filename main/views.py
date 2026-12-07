@@ -16,7 +16,7 @@ from .models import (
     # NEW models for Team module (add these in models.py)
     TeamPage, SpecializationTag,  Member,
     MemberBlogPost, MediaFeature,
-    InstagramAccount, InstagramPost
+    InstagramAccount, InstagramPost, GoogleReview, GoogleReviewStats
 )
 from .forms import ContactForm, PpcContactForm
 
@@ -541,26 +541,70 @@ def get_review_doodle_list(reviews):
     return review_list
 
 
+def deduplicate_google_reviews(reviews):
+    unique_reviews = {}
+    for review in reviews:
+        identity = (
+            ' '.join((review.author_name or '').split()).casefold(),
+            review.rating,
+            ' '.join((review.comment or '').split()).casefold(),
+            review.created_at_google.date() if review.created_at_google else None,
+        )
+        current = unique_reviews.get(identity)
+        if current is None or (
+            review.synced_at.timestamp() if review.synced_at else 0,
+            review.id or 0,
+        ) > (
+            current.synced_at.timestamp() if current.synced_at else 0,
+            current.id or 0,
+        ):
+            unique_reviews[identity] = review
+    return list(unique_reviews.values())
+
+
+def sort_google_reviews(reviews):
+    return sorted(
+        reviews,
+        key=lambda review: (
+            review.created_at_google is not None,
+            review.created_at_google.timestamp() if review.created_at_google else 0,
+            review.is_pinned,
+            review.id,
+        ),
+        reverse=True,
+    )
+
+
 def reviews(request):
-    reviews = Review.objects.all().order_by('-id')
+    google_reviews = GoogleReview.objects.filter(is_published=True)
 
-    # GET CONTACTS FOR FOOTER
-    contactdetails = ContactDetails.objects.all()
+    # /reviews/?stars=5  or  ?stars=4
+    stars = request.GET.get('stars', '')
+    if stars in ('3', '4', '5'):
+        google_reviews = google_reviews.filter(rating__gte=int(stars))
 
-    # GET SERVICES FOR FOOTER
-    services = Service.objects.filter(is_published=True).order_by('id')
+    # Collapse Takeout/API copies with distinct IDs before paging.
+    google_reviews = deduplicate_google_reviews(google_reviews)
+    # Newest first; pinned status breaks ties, and undated reviews come last.
+    google_reviews = sort_google_reviews(google_reviews)
+    review_page = Paginator(google_reviews, 50).get_page(
+        request.GET.get('page', 1))
 
-    # GET DO I FEEL
-    doifeels = DoIFeel.objects.all().order_by('id')
+    stats = GoogleReviewStats.objects.first()
 
-    reviews_and_doodles = get_review_doodle_list(reviews)
-    context = {
-        'reviews': reviews_and_doodles,
-        'contactdetails': contactdetails,
-        'services': services,
-        'doifeels': doifeels,
-        'h_contacts': get_header_contacts()
-    }
+    # Legacy hand-curated testimonials (main.Review) keep their own band, so
+    # nothing already on the page is lost.
+    written_reviews = Review.objects.all().order_by('-id')
+
+    context = get_common_template_context()
+    context.update({
+        'google_reviews': review_page,
+        'review_page': review_page,
+        'google_review_count': len(google_reviews),
+        'stats': stats,
+        'active_star_filter': stars,
+        'written_reviews': written_reviews,
+    })
     return render(request, 'reviews.html', context=context)
 
 

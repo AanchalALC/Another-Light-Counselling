@@ -576,7 +576,10 @@ def sort_google_reviews(reviews):
 
 
 def reviews(request):
-    google_reviews = GoogleReview.objects.filter(is_published=True)
+    google_reviews = GoogleReview.objects.filter(
+        is_published=True,
+        rating__gte=3,
+    )
 
     # /reviews/?stars=5  or  ?stars=4
     stars = request.GET.get('stars', '')

@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
+from main.models import GoogleReview
 from main.views import deduplicate_google_reviews, sort_google_reviews
 
 class ViewsTestCase(TestCase):
@@ -71,6 +72,49 @@ class ViewsTestCase(TestCase):
         resp = self.client.get(page)
         self.assertEqual(resp.status_code, 200, msg=f"{page} not found...")
         self.assertFalse(self.has_missing_links(resp))
+
+    def test_reviews_only_show_published_reviews_rated_three_stars_or_more(self):
+        reviews = [
+            GoogleReview.objects.create(
+                external_id='one-star',
+                author_name='One Star',
+                rating=1,
+                comment='A negative review',
+            ),
+            GoogleReview.objects.create(
+                external_id='two-star',
+                author_name='Two Star',
+                rating=2,
+                comment='Another negative review',
+            ),
+            GoogleReview.objects.create(
+                external_id='three-star',
+                author_name='Three Star',
+                rating=3,
+                comment='A three-star review',
+            ),
+            GoogleReview.objects.create(
+                external_id='five-star',
+                author_name='Five Star',
+                rating=5,
+                comment='A five-star review',
+            ),
+            GoogleReview.objects.create(
+                external_id='unpublished-five-star',
+                author_name='Hidden Five Star',
+                rating=5,
+                comment='A manually hidden review',
+                is_published=False,
+            ),
+        ]
+
+        response = self.client.get('/reviews')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertCountEqual(
+            [review.external_id for review in response.context['google_reviews']],
+            [reviews[2].external_id, reviews[3].external_id],
+        )
 
     def test_contact(self):
         print('Test Contact')

@@ -19,10 +19,8 @@ media/**
 /static/**
 !/static/**/init.txt
 
-**/migrations/**
-!**/migrations
-!**/migrations/__init__.py
-!main/migrations/0024_contactdetails_order.py
+**/migrations/__pycache__/
+**/migrations/*.py[cod]
 
 main/static/css/*
 

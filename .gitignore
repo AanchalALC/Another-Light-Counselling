@@ -5,6 +5,9 @@
 .vscode
 
 db.sqlite3
+db.sqlite3-journal
+db.sqlite3-wal
+db.sqlite3-shm
 
 log/**
 !log/placeholder
@@ -25,3 +28,6 @@ main/static/css/*
 
 venv
 .env
+takeout-*.zip
+Takeout/
+alc-reviews-APPROVED/

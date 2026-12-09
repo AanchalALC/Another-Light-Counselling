@@ -249,26 +249,16 @@
     border-radius: 20px;
     padding: 22px 22px 18px;
     text-align: left;
-    text-decoration: none;
     color: var(--alc-ink);
     position: relative;
     overflow: hidden;
-    transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
   }
-  .rv-card:hover, .rv-card:focus-visible {
-    transform: translateY(-4px) rotate(-.35deg);
-    box-shadow: 0 16px 34px rgba(0,0,0,.11);
-    text-decoration: none; color: var(--alc-ink);
-  }
-  .rv-card:focus-visible { outline: 3px solid var(--alc-sea); outline-offset: 3px; }
 
   .rv-card::after {
     content: ""; position: absolute;
     top: -60px; right: -60px; width: 150px; height: 150px;
     border-radius: 50%; opacity: .16; pointer-events: none;
-    transition: opacity .2s ease;
   }
-  .rv-card:hover::after { opacity: .28; }
   .rv-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 5px; }
 
   .rv-card--tangerine::after, .rv-card--tangerine::before { background: var(--alc-tangerine); }
@@ -276,12 +266,6 @@
   .rv-card--blush::after,     .rv-card--blush::before     { background: var(--alc-blush); }
   .rv-card--sea::after,       .rv-card--sea::before       { background: var(--alc-sea); }
   .rv-card--matcha::after,    .rv-card--matcha::before    { background: var(--alc-matcha); }
-
-  .rv-card--tangerine:hover { border-color: var(--alc-tangerine); }
-  .rv-card--butter:hover    { border-color: var(--alc-butter); }
-  .rv-card--blush:hover     { border-color: var(--alc-blush); }
-  .rv-card--sea:hover       { border-color: var(--alc-sea); }
-  .rv-card--matcha:hover    { border-color: var(--alc-matcha); }
 
   .rv-card-head { position: relative; display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
   .rv-avatar {
@@ -336,8 +320,6 @@
     border-top: 1px dashed var(--alc-line);
     font-size: 12.5px; font-weight: 700; color: var(--alc-muted);
   }
-  .rv-card-cta { display: inline-flex; align-items: center; gap: 5px; }
-  .rv-card:hover .rv-card-cta { color: var(--alc-blush-deep); }
   .rv-verified { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
   .rv-verified svg { width: 13px; height: 13px; fill: var(--alc-matcha); }
 
@@ -376,8 +358,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .rv-doodle { animation: none; }
-    .rv-card, .rv-btn { transition: none; }
-    .rv-card:hover { transform: none; }
+    .rv-btn { transition: none; }
   }
 </style>
 {% endblock %}
@@ -547,9 +528,7 @@
 
       <div class="rv-wall">
         {% for r in google_reviews %}
-        <a class="rv-card rv-card--{{ r.accent }} rv-card--{{ r.size_class }}"
-           href="{{ r.review_url }}" target="_blank" rel="noopener noreferrer nofollow"
-           aria-label="Read {{ r.display_name }}'s {{ r.rating }} star review on Google">
+        <article class="rv-card rv-card--{{ r.accent }} rv-card--{{ r.size_class }}">
 
           <div class="rv-card-head">
             {% if r.author_photo_url %}
@@ -593,12 +572,8 @@
               <svg aria-hidden="true"><use href="#rv-icon-tick" xlink:href="#rv-icon-tick"></use></svg>
               Verified Google review
             </span>
-            <span class="rv-card-cta">
-              {% if r.size_class == 'long' %}Read in full{% else %}View on Google{% endif %}
-              <svg width="14" height="14" aria-hidden="true" style="stroke:currentColor"><use href="#rv-icon-arrow" xlink:href="#rv-icon-arrow"></use></svg>
-            </span>
           </div>
-        </a>
+        </article>
         {% endfor %}
       </div>
 

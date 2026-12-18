@@ -150,7 +150,7 @@
     .df-media::before { content: ''; position: absolute; top: -26px; right: -26px; width: 110px; height: 110px; border: 3px dashed {% if service.card_theme_is_light %}rgba(0,0,0,0.3){% else %}rgba(255,255,255,0.55){% endif %}; border-radius: 50%; z-index: 1; }
 
     /* ===== MAIN — paper canvas with doodles ===== */
-    .df-main { position: relative; padding: 80px 3% 100px; background-color: var(--paper); }
+    .df-main { position: relative; padding: 80px 3% 48px; background-color: var(--paper); }
     .df-doodles { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
     .df-doodle { position: absolute; color: var(--theme-bg); opacity: 0.15; }
     .df-doodle svg { display: block; width: 100%; height: 100%; }
@@ -191,7 +191,7 @@
     .credibility-wrap a:hover { text-decoration: underline; }
 
     /* ===== FAQ ===== */
-    .faq-wrap { position: relative; z-index: 2; width: var(--card-w); max-width: 780px; margin: 60px auto 0; }
+    .faq-wrap { position: relative; z-index: 2; width: var(--card-w); max-width: 780px; margin: 48px auto 0; }
     .faq-wrap h2 { font-size: 1.5rem; font-weight: 800; color: var(--ink); margin: 0 0 22px; }
     .faq-item { background: #FFFFFF; border: 2px solid #1A1A1A; border-radius: 16px; margin-bottom: 14px; overflow: hidden; }
     .faq-question { width: 100%; text-align: left; background: transparent; border: 0; padding: 18px 22px; font-weight: 700; font-size: 1.02rem; color: var(--ink); display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 44px; cursor: pointer; }
@@ -209,10 +209,11 @@
     .faq-item.is-open .faq-answer-wrap { max-height: 700px; }
     /* alc-faq-answer, not faq-answer — that name collides with a
        display:none rule already defined globally in onboarding_plan.css. */
-    .alc-faq-answer { padding: 0 22px 20px; color: var(--body); line-height: 1.6; }
+    .alc-faq-answer { padding: 0 22px 20px; color: var(--body); font-size: 0.95rem; line-height: 1.6; }
+    .alc-faq-answer *:not([class*="fa-"]):not(.fa) { font-size: inherit !important; }
 
     /* ===== CLOSING CTA — solid band ===== */
-    .closing-cta { position: relative; z-index: 2; margin-top: 90px; background-color: var(--theme-bg); color: var(--theme-text); text-align: center; padding: 70px 20px; }
+    .closing-cta { position: relative; z-index: 2; margin-top: 48px; background-color: var(--theme-bg); color: var(--theme-text); text-align: center; padding: 70px 20px; }
     .closing-cta h2 { font-weight: 800; font-size: clamp(1.7rem, 3.2vw, 2.4rem); margin: 0 0 28px; }
     .closing-cta .df-cta-primary { background: {% if service.card_theme_is_light %}#1A1A1A{% else %}#FFFFFF{% endif %}; color: {% if service.card_theme_is_light %}#FFFFFF{% else %}var(--theme-bg){% endif %}; }
     .closing-cta .df-cta-secondary { border-color: currentColor; }
@@ -241,11 +242,11 @@
         .df-hero-ctas { justify-content: center; }
         .df-media { flex: none; width: 100%; max-width: 320px; }
         .df-hero::before, .df-hero::after { display: none; }
-        .df-main { padding: 50px 4% 70px; }
+        .df-main { padding: 50px 4% 32px; }
         .df-article, .related-wrap, .credibility-wrap, .faq-wrap { width: 100%; }
         .df-article { padding: 34px 22px; border-radius: 18px; }
         .df-body { font-size: 1.02rem; }
-        .closing-cta { padding: 54px 18px; margin-top: 60px; }
+        .closing-cta { padding: 54px 18px; margin-top: 32px; }
         .d1, .d2, .d5 { display: none; }
     }
 </style>

@@ -33,20 +33,22 @@
     <div class="career-detail-section">
         <div class="career-detail-header">
             <div class="career-detail-header-text">
-                About Us:
-                Join a dynamic and inclusive mental health organization dedicated to empowering individuals and creating a positive impact through counseling and therapy. This internship offers a unique opportunity to gain hands-on experience, receive professional guidance, and develop your skills as a counseling psychologist.
+                <strong class="jd-about-label">About Us:</strong>
+                <p>Join a dynamic and inclusive mental health organization dedicated to empowering individuals and creating a positive impact through counseling and therapy. This internship offers a unique opportunity to gain hands-on experience, receive professional guidance, and develop your skills as a counseling psychologist.</p>
             </div>
         </div>
-        <h1 class="jd-head"> {{jd.title}}</h1>
-        <h2 class="jd-head"> Job Description: </h2>
+        <h1 class="jd-head">{{jd.title}}</h1>
+        <h2 class="jd-section-heading">Job Description:</h2>
         <div >
             {{ jd.content | safe }}
         </div>
+        {% if jd.apply_link %}
         <div style="margin-top:2.5rem; display: flex; gap: 1rem; justify-content: flex-start;">
-            <a class="career-view-btn{% if not jd.apply_link %} disabled-btn{% endif %}" style="{% if not jd.apply_link %}pointer-events:none;opacity:0.6;{% endif %}" href="{% if jd.apply_link %}{{ jd.apply_link }}{% else %}#{% endif %}" {% if jd.apply_link %}target="_blank" rel="noopener nofollow"{% endif %}>
+            <a class="career-view-btn" href="{{ jd.apply_link }}" target="_blank" rel="noopener nofollow">
                 Apply to this job <span class="arrow-icon">&#8594;</span>
             </a>
         </div>
+        {% endif %}
     </div>
 </div>
 {% endblock %}

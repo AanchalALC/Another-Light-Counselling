@@ -279,7 +279,7 @@
                     <a class="alc-btn df-cta-primary" href="https://api.whatsapp.com/send/?phone=918879260310&text={{ service.whatsapp_cta_text|urlencode }}&type=phone_number&app_absent=0" target="_blank" rel="noopener noreferrer nofollow">
                         <i class="fab fa-whatsapp" aria-hidden="true"></i> Book on WhatsApp
                     </a>
-                    <a class="alc-btn df-cta-secondary" href="{% url 'contact' %}">Contact Us</a>
+                    <a class="alc-btn df-cta-secondary" href="{% url 'contact' %}" target="_blank" rel="noopener noreferrer">Contact Us</a>
                 </div>
             </div>
 
@@ -321,7 +321,7 @@
             <h2>Related Modalities</h2>
             <div class="related-grid">
                 {% for related in related_services %}
-                <a class="related-card" style="--related-color: {{ related.card_color }};" href="{% url 'service' related.slug %}">{{ related.title }}</a>
+                <a class="related-card" style="--related-color: {{ related.card_color }};" href="{% url 'service' related.slug %}" target="_blank" rel="noopener noreferrer">{{ related.title }}</a>
                 {% endfor %}
             </div>
         </section>
@@ -334,7 +334,7 @@
             {% else %}
                 <p>Every therapist at Another Light Counselling works within a structured supervision framework, so you're never just supported by one person's judgement alone.</p>
             {% endif %}
-            <p><a href="{% url 'about' %}">Meet our team &rarr;</a></p>
+            <p><a href="{% url 'about' %}" target="_blank" rel="noopener noreferrer">Meet our team &rarr;</a></p>
         </section>
 
         <!-- FAQ -->
@@ -366,7 +366,7 @@
             <a class="alc-btn df-cta-primary" href="https://api.whatsapp.com/send/?phone=918879260310&text={{ service.whatsapp_cta_text|urlencode }}&type=phone_number&app_absent=0" target="_blank" rel="noopener noreferrer nofollow">
                 <i class="fab fa-whatsapp" aria-hidden="true"></i> Book on WhatsApp
             </a>
-            <a class="alc-btn df-cta-secondary" href="{% url 'contact' %}">Contact Us</a>
+            <a class="alc-btn df-cta-secondary" href="{% url 'contact' %}" target="_blank" rel="noopener noreferrer">Contact Us</a>
         </div>
     </section>
 
@@ -374,6 +374,21 @@
 
 <script>
     (function () {
+        var pageLinks = document.querySelectorAll('#content a[href]');
+        for (var i = 0; i < pageLinks.length; i++) {
+            var link = pageLinks[i];
+            link.setAttribute('target', '_blank');
+
+            var relValues = (link.getAttribute('rel') || '').split(/\s+/);
+            if (relValues.indexOf('noopener') === -1) {
+                relValues.push('noopener');
+            }
+            if (relValues.indexOf('noreferrer') === -1) {
+                relValues.push('noreferrer');
+            }
+            link.setAttribute('rel', relValues.filter(Boolean).join(' '));
+        }
+
         var buttons = document.querySelectorAll('.faq-wrap .faq-question');
         for (var i = 0; i < buttons.length; i++) {
             buttons[i].addEventListener('click', function () {

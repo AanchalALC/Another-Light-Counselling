@@ -210,6 +210,12 @@
   .rv-chip .rv-star { width: 14px; height: 14px; }
   .rv-chip--active .rv-star--on { fill: #fff; }
 
+  .rv-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: center; margin-bottom: 18px; }
+  .rv-sort-label { font-size: 14px; font-weight: 700; color: var(--alc-muted); }
+  .rv-sort .rv-chip:hover { border-color: var(--alc-sea); }
+  .rv-sort .rv-chip--active { background: var(--alc-sea); border-color: var(--alc-sea); }
+  #review-wall { scroll-margin-top: 120px; }
+
   .rv-count {
     font-size: 14px; color: var(--alc-muted);
     margin: 0 0 clamp(24px, 3.5vw, 38px);
@@ -233,17 +239,18 @@
   .rv-page-link--disabled { opacity: .45; }
   .rv-page-status { color: var(--alc-muted); font-size: 14px; font-weight: 700; }
 
-  /* ---- masonry wall ---- */
-  .rv-wall { column-count: 3; column-gap: 22px; }
-  @media (max-width: 1000px) { .rv-wall { column-count: 2; } }
-  @media (max-width: 640px)  { .rv-wall { column-count: 1; } }
+  /* ---- masonry wall ----
+     A grid, not CSS columns: columns fill top to bottom, which put the
+     2nd-newest review under the 1st and old ones along the top row. The script
+     at the end of the page adds .rv-wall--packed to close the vertical gaps. */
+  .rv-wall { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; align-items: start; }
+  .rv-wall--packed { grid-auto-rows: 1px; row-gap: 0; }
+  @media (max-width: 1000px) { .rv-wall { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px)  { .rv-wall { grid-template-columns: minmax(0, 1fr); } }
 
   .rv-card {
     display: block;
-    break-inside: avoid;
-    -webkit-column-break-inside: avoid;
-    page-break-inside: avoid;
-    margin: 0 0 22px;
+    margin: 0;
     background: var(--alc-card);
     border: 2px solid var(--alc-line-soft);
     border-radius: 20px;
@@ -509,16 +516,24 @@
     <div class="rv-body-inner">
 
       {% if google_reviews %}
-      <nav class="rv-filters" aria-label="Filter reviews by rating">
-        <a class="rv-chip {% if not active_star_filter %}rv-chip--active{% endif %}" href="{% url 'reviews' %}" rel="nofollow">All reviews</a>
-        <a class="rv-chip {% if active_star_filter == '5' %}rv-chip--active{% endif %}" href="{% url 'reviews' %}?stars=5" rel="nofollow">
+      <nav class="rv-filters" id="review-wall" aria-label="Filter reviews by rating">
+        <a class="rv-chip {% if not active_star_filter %}rv-chip--active{% endif %}" href="{% url 'reviews' %}?sort={{ active_sort }}#review-wall" rel="nofollow">All reviews</a>
+        <a class="rv-chip {% if active_star_filter == '5' %}rv-chip--active{% endif %}" href="{% url 'reviews' %}?stars=5&amp;sort={{ active_sort }}#review-wall" rel="nofollow">
           <svg class="rv-star rv-star--on" aria-hidden="true"><use href="#rv-icon-star" xlink:href="#rv-icon-star"></use></svg>
           5 star only
         </a>
-        <a class="rv-chip {% if active_star_filter == '4' %}rv-chip--active{% endif %}" href="{% url 'reviews' %}?stars=4" rel="nofollow">
+        <a class="rv-chip {% if active_star_filter == '4' %}rv-chip--active{% endif %}" href="{% url 'reviews' %}?stars=4&amp;sort={{ active_sort }}#review-wall" rel="nofollow">
           <svg class="rv-star rv-star--on" aria-hidden="true"><use href="#rv-icon-star" xlink:href="#rv-icon-star"></use></svg>
           4 star &amp; up
         </a>
+      </nav>
+
+      <nav class="rv-sort" aria-label="Sort reviews">
+        <span class="rv-sort-label">Sort by</span>
+        {% for value, label in sort_options %}
+        <a class="rv-chip {% if active_sort == value %}rv-chip--active{% endif %}"{% if active_sort == value %} aria-current="true"{% endif %}
+           href="{% url 'reviews' %}?{% if active_star_filter %}stars={{ active_star_filter }}&amp;{% endif %}sort={{ value }}#review-wall" rel="nofollow">{{ label }}</a>
+        {% endfor %}
       </nav>
 
       <p class="rv-count">
@@ -586,7 +601,7 @@
       <nav class="rv-pagination" aria-label="Review pages">
         {% if review_page.has_previous %}
         <a class="rv-page-link"
-           href="{% url 'reviews' %}?{% if active_star_filter %}stars={{ active_star_filter }}&amp;{% endif %}page={{ review_page.previous_page_number }}"
+           href="{% url 'reviews' %}?{% if active_star_filter %}stars={{ active_star_filter }}&amp;{% endif %}sort={{ active_sort }}&amp;page={{ review_page.previous_page_number }}#review-wall"
            rel="nofollow">Previous</a>
         {% else %}
         <span class="rv-page-link rv-page-link--disabled" aria-disabled="true">Previous</span>
@@ -596,7 +611,7 @@
 
         {% if review_page.has_next %}
         <a class="rv-page-link"
-           href="{% url 'reviews' %}?{% if active_star_filter %}stars={{ active_star_filter }}&amp;{% endif %}page={{ review_page.next_page_number }}"
+           href="{% url 'reviews' %}?{% if active_star_filter %}stars={{ active_star_filter }}&amp;{% endif %}sort={{ active_sort }}&amp;page={{ review_page.next_page_number }}#review-wall"
            rel="nofollow">Next</a>
         {% else %}
         <span class="rv-page-link rv-page-link--disabled" aria-disabled="true">Next</span>
@@ -636,4 +651,26 @@
   </section>
 
 </div>
+
+<script>
+  /* Pack the review cards. Each card spans as many 1px rows as it is tall, so
+     the grid drops the next review into the first free spot and the sort order
+     still reads left to right. Without this script the wall is a plain grid. */
+  (function () {
+    var wall = document.querySelector('.rv-wall');
+    if (!wall || !window.ResizeObserver) { return; }
+
+    var GAP = 22;
+    function fit(card) {
+      card.style.gridRowEnd = 'span ' + Math.ceil(card.getBoundingClientRect().height + GAP);
+    }
+
+    var cards = wall.querySelectorAll('.rv-card');
+    var observer = new ResizeObserver(function (entries) {
+      entries.forEach(function (entry) { fit(entry.target); });
+    });
+    cards.forEach(function (card) { fit(card); observer.observe(card); });
+    wall.classList.add('rv-wall--packed');
+  })();
+</script>
 {% endblock %}

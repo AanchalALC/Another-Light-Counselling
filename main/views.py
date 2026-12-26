@@ -8,6 +8,7 @@ from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import redirect, render, get_object_or_404
 from django.templatetags.static import static
 from django.urls import reverse
+from django.utils import timezone
 from django.db.models import Case, When, Value, IntegerField, Q
 
 from .models import (
@@ -562,17 +563,55 @@ def deduplicate_google_reviews(reviews):
     return list(unique_reviews.values())
 
 
-def sort_google_reviews(reviews):
-    return sorted(
-        reviews,
-        key=lambda review: (
-            review.created_at_google is not None,
-            review.created_at_google.timestamp() if review.created_at_google else 0,
-            review.is_pinned,
-            review.id,
-        ),
-        reverse=True,
+REVIEW_SORT_NEWEST = 'newest'
+REVIEW_SORT_HIGHEST = 'highest'
+REVIEW_SORT_RELEVANT = 'relevant'
+REVIEW_SORT_OPTIONS = (
+    (REVIEW_SORT_NEWEST, 'Newest'),
+    (REVIEW_SORT_HIGHEST, 'Highest rating'),
+    (REVIEW_SORT_RELEVANT, 'Most relevant'),
+)
+
+
+def _review_recency_key(review):
+    # Newest first; pinned status breaks ties, and undated reviews come last.
+    return (
+        review.created_at_google is not None,
+        review.created_at_google.timestamp() if review.created_at_google else 0,
+        review.is_pinned,
+        review.id,
     )
+
+
+def _review_relevance_score(review, now):
+    """Google doesn't expose its own "most relevant" ranking through the API,
+    so this approximates it: detailed, recent, highly rated reviews score best.
+    Each part is worth at most 1 point."""
+    detail = min(len((review.comment or '').split()), 60) / 60
+    freshness = 0
+    if review.created_at_google:
+        age_in_years = max((now - review.created_at_google).days, 0) / 365
+        freshness = 1 / (1 + age_in_years)
+    return detail + freshness + (review.rating or 0) / 5
+
+
+def sort_google_reviews(reviews, sort=REVIEW_SORT_NEWEST):
+    if sort == REVIEW_SORT_HIGHEST:
+        def key(review):
+            return (review.rating,) + _review_recency_key(review)
+    elif sort == REVIEW_SORT_RELEVANT:
+        now = timezone.now()
+
+        def key(review):
+            # Pinned reviews lead, and star-only ratings follow written ones.
+            return (
+                review.is_pinned,
+                bool((review.comment or '').strip()),
+                _review_relevance_score(review, now),
+            ) + _review_recency_key(review)
+    else:
+        key = _review_recency_key
+    return sorted(reviews, key=key, reverse=True)
 
 
 def reviews(request):
@@ -585,11 +624,17 @@ def reviews(request):
     stars = request.GET.get('stars', '')
     if stars in ('3', '4', '5'):
         google_reviews = google_reviews.filter(rating__gte=int(stars))
+    else:
+        stars = ''
+
+    # /reviews/?sort=newest (default), ?sort=highest  or  ?sort=relevant
+    sort = request.GET.get('sort', '')
+    if sort not in dict(REVIEW_SORT_OPTIONS):
+        sort = REVIEW_SORT_NEWEST
 
     # Collapse Takeout/API copies with distinct IDs before paging.
     google_reviews = deduplicate_google_reviews(google_reviews)
-    # Newest first; pinned status breaks ties, and undated reviews come last.
-    google_reviews = sort_google_reviews(google_reviews)
+    google_reviews = sort_google_reviews(google_reviews, sort)
     review_page = Paginator(google_reviews, 50).get_page(
         request.GET.get('page', 1))
 
@@ -602,6 +647,8 @@ def reviews(request):
         'google_review_count': len(google_reviews),
         'stats': stats,
         'active_star_filter': stars,
+        'active_sort': sort,
+        'sort_options': REVIEW_SORT_OPTIONS,
     })
     return render(request, 'reviews.html', context=context)
 

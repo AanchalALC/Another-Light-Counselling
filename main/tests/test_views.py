@@ -1,10 +1,14 @@
 from datetime import timedelta
+from io import StringIO
 from types import SimpleNamespace
+from unittest.mock import patch
 
+from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
-from main.models import GoogleReview
+from main.models import GoogleReview, GoogleReviewStats
+from main.services.google_reviews import GoogleReviewsError
 from main.views import deduplicate_google_reviews, sort_google_reviews
 
 class ViewsTestCase(TestCase):
@@ -67,7 +71,7 @@ class ViewsTestCase(TestCase):
 
     def test_reviews(self):
         print('Test Reviews')
-        page = '/reviews'
+        page = '/reviews/'
         
         resp = self.client.get(page)
         self.assertEqual(resp.status_code, 200, msg=f"{page} not found...")
@@ -108,13 +112,54 @@ class ViewsTestCase(TestCase):
             ),
         ]
 
-        response = self.client.get('/reviews')
+        response = self.client.get('/reviews/')
 
         self.assertEqual(response.status_code, 200)
         self.assertCountEqual(
             [review.external_id for review in response.context['google_reviews']],
             [reviews[2].external_id, reviews[3].external_id],
         )
+
+    def test_reviews_sort_options(self):
+        now = timezone.now()
+        for external_id, rating, comment, days_old in (
+            ('new-rating-only', 5, '', 1),
+            ('new-four-star', 4, 'Good', 2),
+            ('old-detailed', 5, 'Really thoughtful and kind support ' * 15, 60),
+        ):
+            GoogleReview.objects.create(
+                external_id=external_id,
+                author_name=external_id,
+                rating=rating,
+                comment=comment,
+                created_at_google=now - timedelta(days=days_old),
+            )
+
+        newest = ['new-rating-only', 'new-four-star', 'old-detailed']
+        for query, expected in (
+            ('', newest),
+            ('?sort=newest', newest),
+            ('?sort=not-a-sort', newest),
+            ('?sort=highest', ['new-rating-only', 'old-detailed', 'new-four-star']),
+            ('?sort=relevant', ['old-detailed', 'new-four-star', 'new-rating-only']),
+            ('?stars=5&sort=relevant', ['old-detailed', 'new-rating-only']),
+        ):
+            with self.subTest(query=query):
+                response = self.client.get('/reviews/' + query)
+                self.assertEqual(
+                    [r.external_id for r in response.context['google_reviews']],
+                    expected,
+                )
+
+    def test_reviews_links_keep_the_active_sort_and_star_filter(self):
+        GoogleReview.objects.bulk_create([
+            GoogleReview(external_id=str(i), author_name=str(i), rating=5)
+            for i in range(51)
+        ])
+        response = self.client.get('/reviews/?stars=5&sort=highest')
+        self.assertContains(response, '?stars=5&amp;sort=highest&amp;page=2#review-wall')
+        self.assertContains(response, '?stars=5&amp;sort=relevant#review-wall')
+        self.assertContains(response, '?stars=4&amp;sort=highest#review-wall')
 
     def test_contact(self):
         print('Test Contact')
@@ -123,6 +168,22 @@ class ViewsTestCase(TestCase):
         resp = self.client.get(page)
         self.assertEqual(resp.status_code, 200, msg=f"{page} not found...")
         self.assertFalse(self.has_missing_links(resp))
+
+class GoogleReviewSyncFailureTests(TestCase):
+    def test_failed_sync_does_not_move_the_last_updated_date(self):
+        last_synced = timezone.now() - timedelta(days=19)
+        GoogleReviewStats.objects.create(
+            pk=1, last_synced=last_synced, last_status='OK')
+
+        with patch('main.services.google_reviews.fetch_all_reviews',
+                   side_effect=GoogleReviewsError('no access')):
+            call_command('sync_google_reviews', stdout=StringIO(), stderr=StringIO())
+
+        stats = GoogleReviewStats.objects.get(pk=1)
+        self.assertEqual(stats.last_synced, last_synced)
+        self.assertTrue(stats.last_status.startswith('FAILED'))
+        self.assertIn('no access', stats.last_status)
+
 
 class GoogleReviewOrderingTests(SimpleTestCase):
     def test_duplicate_imports_keep_the_most_recently_synced_copy(self):

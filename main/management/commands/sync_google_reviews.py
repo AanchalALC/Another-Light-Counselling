@@ -11,8 +11,9 @@ so re-running updates rows instead of duplicating them.
     python manage.py sync_google_reviews --prune     # also delete reviews Google dropped
     python manage.py sync_google_reviews --retire-manual   # after a CSV seed
 
-Example VPS cron for a 15-minute refresh:
-*/15 * * * * cd ~/sites/another-light.com/django && /usr/bin/docker compose exec -T backend python manage.py sync_google_reviews >> /var/log/alc-reviews.log 2>&1
+New reviews only reach the site when this runs, so the server needs this line in
+its crontab (crontab -e) to refresh every 15 minutes:
+*/15 * * * * /bin/bash -c "cd ~/sites/another-light.com/django && source ../envr && source ../v/bin/activate && python manage.py sync_google_reviews" >> ~/alc-reviews.log 2>&1
 """
 
 from django.core.management.base import BaseCommand
@@ -126,6 +127,8 @@ class Command(BaseCommand):
 
     def _record_failure(self, message):
         stats_obj, _ = GoogleReviewStats.objects.get_or_create(pk=1)
-        stats_obj.last_status = ("FAILED: %s" % message)[:500]
-        stats_obj.last_synced = timezone.now()
+        # last_synced is left alone: the page shows it as "Last updated", which
+        # must not move forward when nothing was actually updated.
+        stats_obj.last_status = ("FAILED %s: %s" % (
+            timezone.localtime().strftime("%d %b %Y %H:%M"), message))[:500]
         stats_obj.save()
